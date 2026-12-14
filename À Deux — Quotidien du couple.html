@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>À Deux — Quotidien du couple</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #FAF6F0;
+      --bg-card: #FFFFFF;
+      --bg-warm: #F3ECE2;
+      --text-main: #2E2824;
+      --text-muted: #786D64;
+      --terracotta: #C86D51;
+      --terracotta-dark: #AD583E;
+      --sage: #5E7D68;
+      --sage-light: #EAF2EC;
+      --coral-soft: #F9EAE5;
+      --border-soft: #E8DFD3;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+      margin: 0;
+      padding-bottom: 104px;
+      overflow-x: hidden;
+    }
+
+    .card-soft {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 20px;
+      box-shadow: 0 4px 18px -6px rgba(68, 52, 41, 0.06);
+    }
+
+    .pill-btn {
+      transition: all 0.18s ease;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #D9CCC0;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Alerte de rappel dû en temps réel (in-app) -->
+  <div id="due-reminder-alert" class="hidden fixed top-4 inset-x-4 max-w-2xl mx-auto z-50 bg-[#2E2824] text-white rounded-2xl p-4 shadow-xl border border-[#C86D51]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-start gap-3">
+      <div class="p-2 rounded-xl bg-[#C86D51]/20 text-[#F4A28A] shrink-0 mt-0.5">
+        <i data-lucide="bell-ring" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-[#F4A28A]">Rappel à l'heure</div>
+        <div id="due-reminder-alert-title" class="text-sm font-bold"></div>
+        <div id="due-reminder-alert-meta" class="text-xs text-[#E8DFD3]/80 mt-0.5"></div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+      <button id="due-reminder-snooze-btn" type="button" class="pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white cursor-pointer">
+        +1h
+      </button>
+      <button id="due-reminder-done-btn" type="button" class="pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#5E7D68] hover:bg-[#4B6654] text-white cursor-pointer">
+        Terminé
+      </button>
+      <button id="due-reminder-dismiss-btn" type="button" class="p-1.5 rounded-xl text-[#E8DFD3]/70 hover:text-white cursor-pointer" title="Fermer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Conteneur principal de l'application -->
+  <div id="app" class="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
+    <!-- En-tête chaleureux, filtre de vue partenaire & cloche rappels -->
+    <header class="mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-[#F3ECE2] text-[#786D64] mb-2">
+            <i data-lucide="heart" class="w-3.5 h-3.5 text-[#C86D51] fill-[#C86D51]"></i>
+            <span>Espace quotidien du couple · Simple &amp; complice</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#2E2824]">
+            À Deux <span class="text-[#C86D51]">·</span> <span id="partners-display-title">Alex &amp; Léa</span>
+          </h1>
+          <p id="header-subtitle" class="text-sm text-[#786D64] mt-0.5">
+            Repas, agenda, rappels, courses et to-do partagés au même endroit.
+          </p>
+        </div>
+
+        <!-- Contrôles rapides : filtre partenaire, cloche rappels, prénoms & réinitialisation -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Filtre de vue : Tous / Moi / Partenaire -->
+          <div id="partner-scope-bar" class="inline-flex items-center bg-[#F3ECE2] p-1 rounded-xl border border-[#E8DFD3]">
+            <button data-scope="all" type="button" class="scope-btn pill-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              Tous
+            </button>
+            <button id="scope-btn-moi" data-scope="moi" type="button" class="scope-btn pill-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              Moi
+            </button>
+            <button id="scope-btn-partenaire" data-scope="partenaire" type="button" class="scope-btn pill-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              Partenaire
+            </button>
+          </div>
+
+          <!-- Bouton raccourci Rappels avec compteur -->
+          <button
+            id="btn-header-bell"
+            type="button"
+            class="pill-btn relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-[#E8DFD3] text-[#2E2824] hover:bg-[#F3ECE2] cursor-pointer"
+            title="Voir les rappels"
+          >
+            <i data-lucide="bell" class="w-4 h-4 text-[#C86D51]"></i>
+            <span class="hidden sm:inline">Rappels</span>
+            <span id="bell-count-badge" class="hidden inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-[#C86D51] text-white">0</span>
+          </button>
+
+          <button
+            id="btn-edit-partners"
+            type="button"
+            class="pill-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-[#E8DFD3] text-[#2E2824] hover:bg-[#F3ECE2] cursor-pointer"
+            title="Modifier les prénoms"
+          >
+            <i data-lucide="users" class="w-4 h-4 text-[#5E7D68]"></i>
+            <span>Prénoms</span>
+          </button>
+
+          <button
+            id="btn-open-about"
+            type="button"
+            class="pill-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white border border-[#E8DFD3] text-[#2E2824] hover:bg-[#F3ECE2] cursor-pointer"
+            title="À propos et description de l'application"
+          >
+            <i data-lucide="info" class="w-4 h-4 text-[#C86D51]"></i>
+            <span>À propos</span>
+          </button>
+
+          <button
+            id="btn-reset-demo"
+            type="button"
+            class="pill-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-[#F3ECE2] text-[#786D64] hover:text-[#2E2824] hover:bg-[#E8DFD3] cursor-pointer"
+            title="Réinitialiser les données de démonstration"
+          >
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Réinitialiser démo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barre d'onglets principale (5 sections : Repas, Agenda, Rappels, Courses, To-Do) -->
+      <nav aria-label="Navigation principale" class="mt-5 grid grid-cols-5 gap-1.5 sm:gap-2 bg-[#F3ECE2] p-1.5 rounded-2xl border border-[#E8DFD3]">
+        <button
+          data-tab="meals"
+          type="button"
+          class="tab-btn pill-btn flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+        >
+          <i data-lucide="utensils" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">Repas</span>
+        </button>
+        <button
+          data-tab="agenda"
+          type="button"
+          class="tab-btn pill-btn flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+        >
+          <i data-lucide="calendar-heart" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">Agenda</span>
+        </button>
+        <button
+          data-tab="reminders"
+          type="button"
+          class="tab-btn pill-btn flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer relative"
+        >
+          <i data-lucide="bell" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">Rappels</span>
+          <span id="tab-reminders-badge" class="hidden sm:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-[#C86D51] text-white">0</span>
+        </button>
+        <button
+          data-tab="groceries"
+          type="button"
+          class="tab-btn pill-btn flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer relative"
+        >
+          <i data-lucide="shopping-basket" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">Courses</span>
+          <span id="groceries-count-badge" class="hidden sm:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-[#5E7D68] text-white">0</span>
+        </button>
+        <button
+          data-tab="todo"
+          type="button"
+          class="tab-btn pill-btn flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer relative"
+        >
+          <i data-lucide="check-square" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">To-Do</span>
+          <span id="todo-count-badge" class="hidden sm:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-[#786D64] text-white">0</span>
+        </button>
+      </nav>
+
+      <!-- Bandeau discret "Aujourd'hui" : aperçu rapide repas, rappels, courses et to-do -->
+      <div id="today-summary-strip" class="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+    </header>
+
+    <!-- Bandeau de notification / retour visuel -->
+    <div id="toast-banner" class="hidden mb-4 px-4 py-3 rounded-2xl bg-[#2E2824] text-white text-sm font-medium shadow-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <i id="toast-icon-lucide" data-lucide="sparkles" class="w-4 h-4 text-[#F4A28A] shrink-0"></i>
+        <span id="toast-message">Action enregistrée</span>
+      </div>
+      <button id="toast-close" type="button" class="text-xs text-[#E8DFD3] hover:text-white px-2 py-1 rounded-lg cursor-pointer">
+        Fermer
+      </button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 1 : REPAS                                          -->
+    <!-- ========================================================= -->
+    <section id="view-meals" class="space-y-6">
+      <!-- Résumé de la semaine + bouton idée du soir au hasard + envoi courses -->
+      <div class="card-soft p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-[#2E2824]">Planning de la semaine</h2>
+          <p id="meals-summary-text" class="text-sm text-[#786D64]">
+            Cliquez sur un créneau pour ajouter, modifier ou marquer un repas comme préparé.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-random-tonight-meal"
+            type="button"
+            class="pill-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#F9EAE5] text-[#AD583E] hover:bg-[#F3D9D0] cursor-pointer"
+          >
+            <i data-lucide="shuffle" class="w-4 h-4"></i>
+            <span>Idée du soir au hasard</span>
+          </button>
+          <button
+            id="btn-send-week-ingredients"
+            type="button"
+            class="pill-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#EAF2EC] text-[#3F5A48] hover:bg-[#DCEAE0] cursor-pointer"
+          >
+            <i data-lucide="shopping-basket" class="w-4 h-4"></i>
+            <span>Envoyer ingrédients aux courses</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sélecteur de jour mobile -->
+      <div class="flex sm:hidden items-center gap-2 overflow-x-auto pb-1 custom-scroll" id="mobile-day-pills"></div>
+
+      <!-- Grille des 7 jours (Lundi à Dimanche) -->
+      <div id="meals-week-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- Boîte à idées express -->
+      <div class="card-soft p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <span class="inline-block text-xs font-semibold uppercase tracking-wider text-[#C86D51] mb-1">
+              Inspiration rapide
+            </span>
+            <h3 class="text-xl font-bold text-[#2E2824]">Boîte à idées express</h3>
+            <p class="text-sm text-[#786D64]">
+              Pas d'idée ce soir ? Ajoutez un plat en un clic au planning ou envoyez ses ingrédients aux courses.
+            </p>
+          </div>
+
+          <!-- Filtres d'ambiance des idées repas -->
+          <div id="idea-filters" class="flex flex-wrap gap-1.5">
+            <button data-idea-filter="all" type="button" class="idea-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Tout
+            </button>
+            <button data-idea-filter="rapide" type="button" class="idea-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Rapide (&lt; 20 min)
+            </button>
+            <button data-idea-filter="sans-prise-de-tete" type="button" class="idea-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Sans prise de tête
+            </button>
+            <button data-idea-filter="reconfortant" type="button" class="idea-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Réconfortant
+            </button>
+          </div>
+        </div>
+
+        <div id="meal-ideas-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 2 : AGENDA                                         -->
+    <!-- ========================================================= -->
+    <section id="view-agenda" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Formulaire simple d'ajout d'événement -->
+        <div class="lg:col-span-5 card-soft p-5">
+          <h2 class="text-lg font-bold text-[#2E2824] mb-1">Nouvel événement</h2>
+          <p class="text-xs sm:text-sm text-[#786D64] mb-4">
+            Notez un rendez-vous, un déplacement ou un moment à deux.
+          </p>
+
+          <form id="agenda-form" class="space-y-3.5">
+            <div>
+              <label for="event-title" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                Titre *
+              </label>
+              <input
+                id="event-title"
+                type="text"
+                required
+                placeholder="Ex. : Dîner au resto, Dentiste, Train..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="event-day" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Jour de la semaine
+                </label>
+                <select
+                  id="event-day"
+                  class="w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+                ></select>
+              </div>
+              <div>
+                <label for="event-time" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Heure / Créneau
+                </label>
+                <input
+                  id="event-time"
+                  type="text"
+                  placeholder="Ex. : 19h30"
+                  class="w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-[#2E2824] mb-1.5">
+                Catégorie
+              </label>
+              <div class="grid grid-cols-3 gap-2" id="event-category-selector">
+                <button
+                  type="button"
+                  data-cat="a-deux"
+                  class="cat-choice-btn pill-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer text-center"
+                >
+                  À deux
+                </button>
+                <button
+                  type="button"
+                  data-cat="perso"
+                  class="cat-choice-btn pill-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer text-center"
+                >
+                  Perso
+                </button>
+                <button
+                  type="button"
+                  data-cat="maison"
+                  class="cat-choice-btn pill-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer text-center"
+                >
+                  Maison
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="event-who" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                Assigné à
+              </label>
+              <select
+                id="event-who"
+                class="assignee-select w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+              ></select>
+            </div>
+
+            <button
+              type="submit"
+              class="pill-btn w-full py-3 px-4 rounded-xl bg-[#C86D51] hover:bg-[#AD583E] text-white text-sm font-semibold shadow-sm cursor-pointer"
+            >
+              + Ajouter à l'agenda
+            </button>
+          </form>
+        </div>
+
+        <!-- Liste & vue de la semaine -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="card-soft p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[#2E2824]">Programme de la semaine</h2>
+              <p id="agenda-counter" class="text-xs sm:text-sm text-[#786D64]">
+                Événements à venir et moments partagés
+              </p>
+            </div>
+
+            <!-- Filtres rapides : Tout, À deux, Perso, Maison -->
+            <div class="flex flex-wrap gap-1.5" id="agenda-filters">
+              <button data-agenda-filter="all" type="button" class="agenda-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Tout
+              </button>
+              <button data-agenda-filter="a-deux" type="button" class="agenda-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                À deux
+              </button>
+              <button data-agenda-filter="perso" type="button" class="agenda-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Perso
+              </button>
+              <button data-agenda-filter="maison" type="button" class="agenda-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Maison
+              </button>
+            </div>
+          </div>
+
+          <div id="agenda-list-container" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 3 : RAPPELS (DEDICATED REMINDERS VIEW)             -->
+    <!-- ========================================================= -->
+    <section id="view-reminders" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Formulaire de création d'un rappel -->
+        <div class="lg:col-span-5 card-soft p-5">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-lg font-bold text-[#2E2824]">Nouveau rappel</h2>
+            <button
+              id="btn-enable-browser-notif"
+              type="button"
+              class="pill-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3ECE2] text-[#786D64] hover:text-[#2E2824] cursor-pointer"
+              title="Activer les notifications navigateur"
+            >
+              <i data-lucide="bell-plus" class="w-3.5 h-3.5"></i>
+              <span id="notif-permission-label">Notifs</span>
+            </button>
+          </div>
+          <p class="text-xs sm:text-sm text-[#786D64] mb-4">
+            Définissez une date et une heure : une alerte s'affichera si l'application est ouverte.
+          </p>
+
+          <form id="reminder-form" class="space-y-3.5">
+            <div>
+              <label for="reminder-title" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                Titre du rappel *
+              </label>
+              <input
+                id="reminder-title"
+                type="text"
+                required
+                placeholder="Ex. : Sortir la viande du congélateur, Payer le loyer..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="reminder-date" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Date *
+                </label>
+                <input
+                  id="reminder-date"
+                  type="date"
+                  required
+                  class="w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+                />
+              </div>
+              <div>
+                <label for="reminder-time" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Heure *
+                </label>
+                <input
+                  id="reminder-time"
+                  type="time"
+                  required
+                  class="w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="reminder-who" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Assigné à
+                </label>
+                <select
+                  id="reminder-who"
+                  class="assignee-select w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+                ></select>
+              </div>
+              <div>
+                <label for="reminder-category" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Catégorie / Priorité
+                </label>
+                <select
+                  id="reminder-category"
+                  class="w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+                >
+                  <option value="important">Important</option>
+                  <option value="maison">Maison</option>
+                  <option value="a-deux">À deux</option>
+                  <option value="courses">Courses</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="pill-btn w-full py-3 px-4 rounded-xl bg-[#C86D51] hover:bg-[#AD583E] text-white text-sm font-semibold shadow-sm cursor-pointer"
+            >
+              + Programmer le rappel
+            </button>
+          </form>
+        </div>
+
+        <!-- Liste des rappels actifs & terminés -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="card-soft p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[#2E2824]">Rappels programmés</h2>
+              <p id="reminders-summary-text" class="text-xs sm:text-sm text-[#786D64]">
+                Échéances à venir, reports rapides (+1h / demain) et validations.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-1.5" id="reminder-filters">
+              <button data-reminder-filter="active" type="button" class="reminder-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                À venir / Dus
+              </button>
+              <button data-reminder-filter="done" type="button" class="reminder-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Terminés
+              </button>
+              <button data-reminder-filter="all" type="button" class="reminder-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Tous
+              </button>
+            </div>
+          </div>
+
+          <div id="reminders-list-container" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 4 : COURSES (RICHER SHOPPING LIST BY RAYON)        -->
+    <!-- ========================================================= -->
+    <section id="view-groceries" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Liste de courses organisée par rayon -->
+        <div class="lg:col-span-8 card-soft p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-[#2E2824]">Liste de courses par rayon</h2>
+              <p id="groceries-progress-text" class="text-xs sm:text-sm text-[#786D64]">
+                Alimentée manuellement, par essentiels rapides ou depuis vos repas.
+              </p>
+            </div>
+            <button
+              id="btn-clear-checked-groceries"
+              type="button"
+              class="pill-btn self-start sm:self-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F3ECE2] text-[#786D64] hover:text-[#2E2824] hover:bg-[#E8DFD3] cursor-pointer"
+            >
+              Nettoyer cochés
+            </button>
+          </div>
+
+          <!-- Formulaire ajout d'article avec choix du rayon -->
+          <form id="grocery-add-form" class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="grocery-input"
+              type="text"
+              placeholder="Ajouter un article (ex. : Pommes, Yaourts nature, Café...)"
+              class="flex-1 px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#5E7D68]"
+            />
+            <select
+              id="grocery-rayon-select"
+              class="px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#5E7D68]"
+            >
+              <option value="fruits-legumes">Fruits &amp; Légumes</option>
+              <option value="frais">Frais</option>
+              <option value="epicerie">Épicerie / Placard</option>
+              <option value="maison">Maison</option>
+            </select>
+            <button
+              type="submit"
+              class="pill-btn px-4 py-2.5 rounded-xl bg-[#5E7D68] hover:bg-[#4B6654] text-white text-sm font-semibold cursor-pointer shrink-0"
+            >
+              + Ajouter
+            </button>
+          </form>
+
+          <!-- Filtres par rayon -->
+          <div id="grocery-rayon-filters" class="flex flex-wrap gap-1.5">
+            <button data-rayon-filter="all" type="button" class="rayon-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Tous les rayons
+            </button>
+            <button data-rayon-filter="fruits-legumes" type="button" class="rayon-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Fruits &amp; Légumes
+            </button>
+            <button data-rayon-filter="frais" type="button" class="rayon-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Frais
+            </button>
+            <button data-rayon-filter="epicerie" type="button" class="rayon-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Épicerie / Placard
+            </button>
+            <button data-rayon-filter="maison" type="button" class="rayon-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+              Maison
+            </button>
+          </div>
+
+          <!-- Articles groupés par rayon -->
+          <div id="groceries-list" class="space-y-4"></div>
+        </div>
+
+        <!-- Colonne latérale : Essentiels rapides + Idées repas -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="card-soft p-5">
+            <span class="inline-block text-xs font-semibold uppercase tracking-wider text-[#C86D51] mb-1">
+              Ajout éclair
+            </span>
+            <h3 class="text-base font-bold text-[#2E2824] mb-1">Essentiels du foyer</h3>
+            <p class="text-xs text-[#786D64] mb-3">
+              Cliquez sur un classique pour l'ajouter directement au bon rayon.
+            </p>
+            <div id="grocery-staple-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="card-soft p-5 space-y-3">
+            <div>
+              <span class="inline-block text-xs font-semibold uppercase tracking-wider text-[#5E7D68] mb-1">
+                Depuis vos repas
+              </span>
+              <h3 class="text-base font-bold text-[#2E2824]">Ingrédients d'une idée repas</h3>
+            </div>
+            <div id="groceries-quick-ideas" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- ONGLET 5 : TO-DO LIST (TÂCHES DU QUOTIDIEN)               -->
+    <!-- ========================================================= -->
+    <section id="view-todo" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Formulaire ajout tâche -->
+        <div class="lg:col-span-5 card-soft p-5">
+          <h2 class="text-lg font-bold text-[#2E2824] mb-1">Nouvelle tâche</h2>
+          <p class="text-xs sm:text-sm text-[#786D64] mb-4">
+            Répartissez les petites et grandes tâches du quotidien simplement.
+          </p>
+
+          <form id="todo-form" class="space-y-3.5">
+            <div>
+              <label for="todo-title" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                Tâche à faire *
+              </label>
+              <input
+                id="todo-title"
+                type="text"
+                required
+                placeholder="Ex. : Lancer une machine, Réserver le week-end..."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#5E7D68]"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="todo-who" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Assigné à
+                </label>
+                <select
+                  id="todo-who"
+                  class="assignee-select w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#5E7D68]"
+                ></select>
+              </div>
+              <div>
+                <label for="todo-tag" class="block text-xs font-semibold text-[#2E2824] mb-1">
+                  Échéance / Tag
+                </label>
+                <select
+                  id="todo-tag"
+                  class="w-full px-3 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#5E7D68]"
+                >
+                  <option value="aujourd-hui">Aujourd'hui</option>
+                  <option value="cette-semaine">Cette semaine</option>
+                  <option value="maison">Maison</option>
+                  <option value="perso">Perso</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="pill-btn w-full py-3 px-4 rounded-xl bg-[#5E7D68] hover:bg-[#4B6654] text-white text-sm font-semibold shadow-sm cursor-pointer"
+            >
+              + Ajouter à la To-Do
+            </button>
+          </form>
+        </div>
+
+        <!-- Barre de progression & liste des tâches -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="card-soft p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-bold text-[#2E2824]">Tâches du quotidien</h2>
+                <p id="todo-progress-label" class="text-xs sm:text-sm text-[#786D64]">0 / 0 tâches terminées</p>
+              </div>
+              <button
+                id="btn-clear-completed-todos"
+                type="button"
+                class="pill-btn self-start sm:self-auto px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F3ECE2] text-[#786D64] hover:text-[#2E2824] hover:bg-[#E8DFD3] cursor-pointer"
+              >
+                Effacer terminées
+              </button>
+            </div>
+
+            <!-- Barre de progression -->
+            <div class="w-full h-2.5 rounded-full bg-[#F3ECE2] overflow-hidden">
+              <div id="todo-progress-bar" class="h-full bg-[#5E7D68] rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- Filtres par tag -->
+            <div id="todo-tag-filters" class="flex flex-wrap gap-1.5 pt-1">
+              <button data-todo-filter="all" type="button" class="todo-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Toutes
+              </button>
+              <button data-todo-filter="aujourd-hui" type="button" class="todo-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Aujourd'hui
+              </button>
+              <button data-todo-filter="cette-semaine" type="button" class="todo-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Cette semaine
+              </button>
+              <button data-todo-filter="maison" type="button" class="todo-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Maison
+              </button>
+              <button data-todo-filter="perso" type="button" class="todo-filter-btn pill-btn px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                Perso
+              </button>
+            </div>
+          </div>
+
+          <div id="todo-list-container" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pied de page discret avec option réinitialisation démo -->
+    <footer class="mt-10 pt-4 border-t border-[#E8DFD3] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#786D64]">
+      <span>À Deux · Données enregistrées automatiquement dans votre navigateur.</span>
+      <div class="flex items-center gap-4">
+        <button id="btn-footer-about" type="button" class="underline hover:text-[#2E2824] cursor-pointer">
+          À propos de l'appli
+        </button>
+        <button id="btn-footer-reset" type="button" class="underline hover:text-[#2E2824] cursor-pointer">
+          Réinitialiser démo
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Barre de navigation fixe en bas sur mobile (5 onglets) -->
+  <nav
+    aria-label="Navigation mobile"
+    class="sm:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-[#E8DFD3] px-1.5 py-1.5 z-30"
+  >
+    <div class="grid grid-cols-5 gap-0.5 max-w-lg mx-auto">
+      <button data-tab="meals" type="button" class="tab-btn pill-btn flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold cursor-pointer">
+        <i data-lucide="utensils" class="w-4 h-4 mb-0.5"></i>
+        <span>Repas</span>
+      </button>
+      <button data-tab="agenda" type="button" class="tab-btn pill-btn flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold cursor-pointer">
+        <i data-lucide="calendar-heart" class="w-4 h-4 mb-0.5"></i>
+        <span>Agenda</span>
+      </button>
+      <button data-tab="reminders" type="button" class="tab-btn pill-btn flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold cursor-pointer relative">
+        <i data-lucide="bell" class="w-4 h-4 mb-0.5"></i>
+        <span>Rappels</span>
+        <span id="reminders-mobile-badge" class="hidden absolute top-0.5 right-2 min-w-[14px] h-3.5 px-1 rounded-full text-[9px] font-bold bg-[#C86D51] text-white flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="groceries" type="button" class="tab-btn pill-btn flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold cursor-pointer relative">
+        <i data-lucide="shopping-basket" class="w-4 h-4 mb-0.5"></i>
+        <span>Courses</span>
+        <span id="groceries-mobile-badge" class="hidden absolute top-0.5 right-2 min-w-[14px] h-3.5 px-1 rounded-full text-[9px] font-bold bg-[#5E7D68] text-white flex items-center justify-center">0</span>
+      </button>
+      <button data-tab="todo" type="button" class="tab-btn pill-btn flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-semibold cursor-pointer relative">
+        <i data-lucide="check-square" class="w-4 h-4 mb-0.5"></i>
+        <span>To-Do</span>
+        <span id="todo-mobile-badge" class="hidden absolute top-0.5 right-2 min-w-[14px] h-3.5 px-1 rounded-full text-[9px] font-bold bg-[#786D64] text-white flex items-center justify-center">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- MODALE D'ÉDITION DE REPAS                                 -->
+  <!-- ========================================================= -->
+  <div id="meal-modal" class="hidden fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 border border-[#E8DFD3] shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="meal-modal-slot-label" class="text-xs font-semibold uppercase tracking-wider text-[#C86D51]"></span>
+          <h3 id="meal-modal-title" class="text-xl font-bold text-[#2E2824] mt-0.5">Modifier le repas</h3>
+        </div>
+        <button id="meal-modal-close" type="button" class="p-2 rounded-xl text-[#786D64] hover:bg-[#F3ECE2] cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <form id="meal-modal-form" class="space-y-3.5">
+        <div>
+          <label for="meal-name-input" class="block text-xs font-semibold text-[#2E2824] mb-1">
+            Nom du repas
+          </label>
+          <input
+            id="meal-name-input"
+            type="text"
+            placeholder="Ex. : Bowl quinoa & légumes rôtis, Pizza maison..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+          />
+        </div>
+
+        <div>
+          <label for="meal-who-select" class="block text-xs font-semibold text-[#2E2824] mb-1">
+            Assigné à / Qui prépare ?
+          </label>
+          <select
+            id="meal-who-select"
+            class="assignee-select w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+          ></select>
+        </div>
+
+        <div>
+          <label for="meal-ingredients-input" class="block text-xs font-semibold text-[#2E2824] mb-1">
+            Ingrédients clés (séparés par des virgules)
+          </label>
+          <input
+            id="meal-ingredients-input"
+            type="text"
+            placeholder="Ex. : Tomates, Mozzarella, Basilic, Pâtes"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+          />
+        </div>
+
+        <label class="flex items-center gap-2.5 py-1 cursor-pointer select-none">
+          <input id="meal-done-checkbox" type="checkbox" class="w-4 h-4 accent-[#5E7D68] rounded" />
+          <span class="text-sm font-medium text-[#2E2824]">Marquer comme déjà préparé / fait</span>
+        </label>
+
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button
+              id="meal-clear-btn"
+              type="button"
+              class="pill-btn px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#F9EAE5] text-[#AD583E] hover:bg-[#F3D9D0] cursor-pointer"
+            >
+              Vider
+            </button>
+            <button
+              id="meal-send-groceries-btn"
+              type="button"
+              class="pill-btn px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#EAF2EC] text-[#3F5A48] hover:bg-[#DCEAE0] cursor-pointer"
+            >
+              + Courses
+            </button>
+          </div>
+
+          <button
+            type="submit"
+            class="pill-btn px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#C86D51] hover:bg-[#AD583E] text-white cursor-pointer"
+          >
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALE PERSONNALISATION DES NOMS DES PARTENAIRES          -->
+  <!-- ========================================================= -->
+  <div id="partners-modal" class="hidden fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 border border-[#E8DFD3] shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-[#2E2824]">Vos prénoms</h3>
+        <button id="partners-modal-close" type="button" class="p-2 rounded-xl text-[#786D64] hover:bg-[#F3ECE2] cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <p class="text-xs text-[#786D64]">
+        Personnalisez les étiquettes de votre duo pour l'agenda et les repas.
+      </p>
+      <form id="partners-form" class="space-y-3">
+        <div>
+          <label for="partner-a-input" class="block text-xs font-semibold text-[#2E2824] mb-1">Partenaire 1</label>
+          <input
+            id="partner-a-input"
+            type="text"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824]"
+          />
+        </div>
+        <div>
+          <label for="partner-b-input" class="block text-xs font-semibold text-[#2E2824] mb-1">Partenaire 2</label>
+          <input
+            id="partner-b-input"
+            type="text"
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824]"
+          />
+        </div>
+        <button
+          type="submit"
+          class="pill-btn w-full py-2.5 rounded-xl bg-[#C86D51] hover:bg-[#AD583E] text-white text-sm font-semibold cursor-pointer"
+        >
+          Valider
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODALE À PROPOS / DESCRIPTION DE L'APPLICATION             -->
+  <!-- ========================================================= -->
+  <div id="about-modal" class="hidden fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-6 border border-[#E8DFD3] shadow-xl space-y-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-[#C86D51]">À propos</span>
+          <h3 class="text-xl font-bold text-[#2E2824] mt-0.5">Description de l'application</h3>
+        </div>
+        <button id="about-modal-close" type="button" class="p-2 rounded-xl text-[#786D64] hover:bg-[#F3ECE2] cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Affichage clair de la description actuelle -->
+      <div class="p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD3] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-[#5B5047]">Présentation du foyer</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EAF2EC] text-[#3F5A48]">Sauvegardé localement</span>
+        </div>
+        <p id="about-description-display" class="text-sm leading-relaxed text-[#2E2824] whitespace-pre-line"></p>
+      </div>
+
+      <!-- Formulaire d'édition personnalisée -->
+      <form id="about-description-form" class="space-y-3">
+        <div>
+          <label for="about-description-input" class="block text-xs font-semibold text-[#2E2824] mb-1">
+            Personnaliser la description
+          </label>
+          <textarea
+            id="about-description-input"
+            rows="5"
+            placeholder="Écrivez ici votre propre présentation de l'application pour votre couple..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] bg-[#FAF6F0] text-sm text-[#2E2824] focus:outline-none focus:border-[#C86D51]"
+          ></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            id="about-description-reset-btn"
+            type="button"
+            class="pill-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F3ECE2] text-[#786D64] hover:text-[#2E2824] hover:bg-[#E8DFD3] cursor-pointer"
+          >
+            Texte par défaut
+          </button>
+
+          <button
+            type="submit"
+            class="pill-btn px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#C86D51] hover:bg-[#AD583E] text-white cursor-pointer"
+          >
+            Enregistrer la description
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTES & DONNÉES D'EXEMPLE
+    // =========================================================================
+    const STORAGE_KEY = 'a_deux_couple_app_v2';
+    const DEFAULT_APP_DESCRIPTION =
+      'Fini les messages éparpillés et les questions répétées du type « qu\'est-ce qu\'on mange ce soir ? » ou « on a pensé à ça ? ». À Deux rassemble au même endroit vos repas de la semaine, votre agenda, vos rappels, votre liste de courses par rayons et votre to-do list du foyer pour alléger la charge mentale et garder plus de temps pour profiter ensemble.';
+
+    const DAYS = [
+      { id: 'lundi', label: 'Lundi', short: 'Lun' },
+      { id: 'mardi', label: 'Mardi', short: 'Mar' },
+      { id: 'mercredi', label: 'Mercredi', short: 'Mer' },
+      { id: 'jeudi', label: 'Jeudi', short: 'Jeu' },
+      { id: 'vendredi', label: 'Vendredi', short: 'Ven' },
+      { id: 'samedi', label: 'Samedi', short: 'Sam' },
+      { id: 'dimanche', label: 'Dimanche', short: 'Dim' }
+    ];
+
+    const RAYONS = [
+      { id: 'fruits-legumes', label: 'Fruits & Légumes', icon: 'sprout' },
+      { id: 'frais', label: 'Frais', icon: 'milk' },
+      { id: 'epicerie', label: 'Épicerie / Placard', icon: 'package' },
+      { id: 'maison', label: 'Maison', icon: 'home' }
+    ];
+
+    const GROCERY_STAPLES = [
+      { name: 'Avocats', rayon: 'fruits-legumes' },
+      { name: 'Citrons', rayon: 'fruits-legumes' },
+      { name: 'Tomates cerises', rayon: 'fruits-legumes' },
+      { name: 'Œufs frais', rayon: 'frais' },
+      { name: 'Yaourts nature', rayon: 'frais' },
+      { name: 'Mozzarella', rayon: 'frais' },
+      { name: 'Riz basmati', rayon: 'epicerie' },
+      { name: 'Pâtes complètes', rayon: 'epicerie' },
+      { name: 'Huile d\'olive', rayon: 'epicerie' },
+      { name: 'Liquide vaisselle', rayon: 'maison' },
+      { name: 'Essuie-tout', rayon: 'maison' }
+    ];
+
+    const MEAL_IDEAS = [
+      {
+        id: 'idea-1',
+        title: 'Pâtes crémeuses épinards & citron',
+        tag: 'rapide',
+        tagLabel: 'Rapide · 15 min',
+        ingredients: [
+          { name: 'Pâtes complètes', rayon: 'epicerie' },
+          { name: 'Jeunes pousses d\'épinards', rayon: 'fruits-legumes' },
+          { name: 'Citrons', rayon: 'fruits-legumes' },
+          { name: 'Yaourts nature', rayon: 'frais' }
+        ]
+      },
+      {
+        id: 'idea-2',
+        title: 'Tartines avocat, œuf mollet & graines',
+        tag: 'rapide',
+        tagLabel: 'Rapide · 12 min',
+        ingredients: [
+          { name: 'Avocats', rayon: 'fruits-legumes' },
+          { name: 'Œufs frais', rayon: 'frais' },
+          { name: 'Pain au levain', rayon: 'epicerie' }
+        ]
+      },
+      {
+        id: 'idea-3',
+        title: 'Soirée tapas / planche apéro & crudités',
+        tag: 'sans-prise-de-tete',
+        tagLabel: 'Sans prise de tête',
+        ingredients: [
+          { name: 'Tomates cerises', rayon: 'fruits-legumes' },
+          { name: 'Concombre', rayon: 'fruits-legumes' },
+          { name: 'Houmous', rayon: 'frais' },
+          { name: 'Baguette', rayon: 'epicerie' }
+        ]
+      },
+      {
+        id: 'idea-4',
+        title: 'Riz sauté express aux restes & légumes',
+        tag: 'sans-prise-de-tete',
+        tagLabel: 'Sans prise de tête',
+        ingredients: [
+          { name: 'Riz basmati', rayon: 'epicerie' },
+          { name: 'Œufs frais', rayon: 'frais' },
+          { name: 'Sauce soja', rayon: 'epicerie' }
+        ]
+      },
+      {
+        id: 'idea-5',
+        title: 'Soupe veloutée courge, carotte & gingembre',
+        tag: 'reconfortant',
+        tagLabel: 'Réconfortant',
+        ingredients: [
+          { name: 'Courge butternut', rayon: 'fruits-legumes' },
+          { name: 'Carottes', rayon: 'fruits-legumes' },
+          { name: 'Lait de coco', rayon: 'epicerie' }
+        ]
+      },
+      {
+        id: 'idea-6',
+        title: 'Gratin de gnocchis tomate & mozzarella',
+        tag: 'reconfortant',
+        tagLabel: 'Réconfortant',
+        ingredients: [
+          { name: 'Gnocchis', rayon: 'frais' },
+          { name: 'Coulis de tomate', rayon: 'epicerie' },
+          { name: 'Mozzarella', rayon: 'frais' }
+        ]
+      }
+    ];
+
+    function formatLocalDateInput(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateTimeKey(dateStr, timeStr) {
+      return `${dateStr || '9999-99-99'}T${timeStr || '23:59'}`;
+    }
+
+    function createDefaultState() {
+      const todayStr = formatLocalDateInput(0);
+      const tomorrowStr = formatLocalDateInput(1);
+      const now = new Date();
+      const soonHour = String(now.getHours()).padStart(2, '0');
+      const soonMin = String(Math.min(59, now.getMinutes() + 1)).padStart(2, '0');
+
+      return {
+        partners: { a: 'Alex', b: 'Léa' },
+        appDescription: DEFAULT_APP_DESCRIPTION,
+        partnerScope: 'all', // 'all' | 'moi' (partenaire A) | 'partenaire' (partenaire B)
+        activeTab: 'meals',
+        selectedMobileDay: 'lundi',
+        ideaFilter: 'all',
+        agendaFilter: 'all',
+        reminderFilter: 'active',
+        rayonFilter: 'all',
+        todoFilter: 'all',
+        eventCategoryForm: 'a-deux',
+        meals: {
+          lundi: {
+            midi: { title: 'Salade pois chiches & feta', who: 'both', done: true, ingredients: [{ name: 'Feta', rayon: 'frais' }, { name: 'Tomates cerises', rayon: 'fruits-legumes' }] },
+            soir: { title: 'Pâtes crémeuses épinards & citron', who: 'both', done: false, ingredients: [{ name: 'Pâtes complètes', rayon: 'epicerie' }, { name: 'Citrons', rayon: 'fruits-legumes' }] }
+          },
+          mardi: {
+            midi: { title: 'Reste des pâtes & crudités', who: 'both', done: false, ingredients: [{ name: 'Carottes', rayon: 'fruits-legumes' }] },
+            soir: { title: 'Soupe veloutée courge, carotte & gingembre', who: 'a', done: false, ingredients: [{ name: 'Courge butternut', rayon: 'fruits-legumes' }, { name: 'Lait de coco', rayon: 'epicerie' }] }
+          },
+          mercredi: {
+            midi: { title: 'Tartines avocat & œuf mollet', who: 'b', done: false, ingredients: [{ name: 'Avocats', rayon: 'fruits-legumes' }, { name: 'Œufs frais', rayon: 'frais' }] },
+            soir: { title: 'Gratin de gnocchis tomate & mozzarella', who: 'both', done: false, ingredients: [{ name: 'Gnocchis', rayon: 'frais' }, { name: 'Mozzarella', rayon: 'frais' }] }
+          },
+          jeudi: {
+            midi: { title: 'Wrap houmous & légumes croquants', who: 'both', done: false, ingredients: [{ name: 'Houmous', rayon: 'frais' }] },
+            soir: { title: 'Soirée tapas / planche apéro', who: 'both', done: false, ingredients: [{ name: 'Baguette', rayon: 'epicerie' }] }
+          },
+          vendredi: {
+            midi: { title: 'Bowl riz & légumes rôtis', who: 'both', done: false, ingredients: [{ name: 'Riz basmati', rayon: 'epicerie' }] },
+            soir: { title: 'Pizza maison ou soirée cinéma', who: 'both', done: false, ingredients: [] }
+          },
+          samedi: {
+            midi: { title: 'Brunch tardif œufs & fruits', who: 'both', done: false, ingredients: [{ name: 'Œufs frais', rayon: 'frais' }] },
+            soir: { title: 'Dîner chez des amis', who: 'both', done: false, ingredients: [] }
+          },
+          dimanche: {
+            midi: { title: 'Légumes rôtis du dimanche', who: 'both', done: false, ingredients: [{ name: 'Carottes', rayon: 'fruits-legumes' }] },
+            soir: { title: 'Soupe légère & tartines', who: 'both', done: false, ingredients: [] }
+          }
+        },
+        events: [
+          { id: 'ev-1', day: 'lundi', time: '19h00', title: 'Balade tranquille au parc', category: 'a-deux', who: 'both', done: false },
+          { id: 'ev-2', day: 'mardi', time: '14h30', title: 'Rendez-vous médecin', category: 'perso', who: 'a', done: false },
+          { id: 'ev-3', day: 'mercredi', time: '18h15', title: 'Cours de yoga', category: 'perso', who: 'b', done: false },
+          { id: 'ev-4', day: 'jeudi', time: '20h30', title: 'Soirée série & plaid à deux', category: 'a-deux', who: 'both', done: false },
+          { id: 'ev-5', day: 'samedi', time: '10h00', title: 'Marché & rangement maison', category: 'maison', who: 'both', done: false }
+        ],
+        reminders: [
+          {
+            id: 'rem-1',
+            title: 'Préparer les affaires pour demain matin',
+            date: todayStr,
+            time: `${soonHour}:${soonMin}`,
+            who: 'both',
+            category: 'important',
+            done: false,
+            notified: false
+          },
+          {
+            id: 'rem-2',
+            title: 'Appeler pour confirmer la réservation du week-end',
+            date: todayStr,
+            time: '18:00',
+            who: 'a',
+            category: 'a-deux',
+            done: false,
+            notified: false
+          },
+          {
+            id: 'rem-3',
+            title: 'Sortir le plat du four / vérifier le frigo',
+            date: tomorrowStr,
+            time: '09:30',
+            who: 'b',
+            category: 'maison',
+            done: false,
+            notified: false
+          }
+        ],
+        groceries: [
+          { id: 'gr-1', name: 'Avocats (x2)', rayon: 'fruits-legumes', checked: false },
+          { id: 'gr-2', name: 'Citrons bio', rayon: 'fruits-legumes', checked: true },
+          { id: 'gr-3', name: 'Mozzarella', rayon: 'frais', checked: false },
+          { id: 'gr-4', name: 'Yaourts nature', rayon: 'frais', checked: false },
+          { id: 'gr-5', name: 'Riz basmati', rayon: 'epicerie', checked: false },
+          { id: 'gr-6', name: 'Liquide vaisselle', rayon: 'maison', checked: false }
+        ],
+        todos: [
+          { id: 'td-1', title: 'Lancer une lessive de draps', who: 'both', tag: 'aujourd-hui', done: false },
+          { id: 'td-2', title: 'Vérifier la boîte aux lettres', who: 'a', tag: 'aujourd-hui', done: true },
+          { id: 'td-3', title: 'Arroser les plantes du salon', who: 'b', tag: 'maison', done: false },
+          { id: 'td-4', title: 'Choisir un film pour vendredi soir', who: 'both', tag: 'cette-semaine', done: false },
+          { id: 'td-5', title: 'Commander mes lentilles / lunettes', who: 'b', tag: 'perso', done: false }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // ÉTAT & PERSISTANCE LOCALSTORAGE
+    // =========================================================================
+    let state = loadState();
+    let editingMealContext = null;
+    let activeAlertReminderId = null;
+    let toastTimeout = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        return { ...createDefaultState(), ...parsed };
+      } catch (err) {
+        console.warn('Lecture localStorage impossible, utilisation des données par défaut :', err);
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('Sauvegarde localStorage impossible :', err);
+      }
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    function showToast(message, iconName = 'sparkles') {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      const iconEl = document.getElementById('toast-icon-lucide');
+      if (!banner || !msgEl) return;
+
+      msgEl.textContent = message;
+      if (iconEl) {
+        iconEl.setAttribute('data-lucide', iconName);
+      }
+      banner.classList.remove('hidden');
+      refreshIcons();
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3200);
+    }
+
+    function whoLabel(who) {
+      if (who === 'a') return state.partners.a;
+      if (who === 'b') return state.partners.b;
+      return 'Tous (Nous deux)';
+    }
+
+    function whoShortLabel(who) {
+      if (who === 'a') return state.partners.a;
+      if (who === 'b') return state.partners.b;
+      return 'À deux';
+    }
+
+    function whoBadgeClass(who) {
+      if (who === 'a') return 'bg-[#F9EAE5] text-[#AD583E]';
+      if (who === 'b') return 'bg-[#EAF2EC] text-[#3F5A48]';
+      return 'bg-[#F3ECE2] text-[#5B5047]';
+    }
+
+    // Filtre partenaire : 'all' affiche tout ; 'moi' affiche 'a' + 'both' ; 'partenaire' affiche 'b' + 'both'
+    function matchesPartnerScope(who) {
+      if (state.partnerScope === 'all') return true;
+      if (state.partnerScope === 'moi') return who === 'a' || who === 'both';
+      if (state.partnerScope === 'partenaire') return who === 'b' || who === 'both';
+      return true;
+    }
+
+    // =========================================================================
+    // RENDU GLOBAL
+    // =========================================================================
+    function renderAll() {
+      updateHeaderAndSelects();
+      renderAboutModalContent();
+      updateTabStyles();
+      updateViewsVisibility();
+      updateBadges();
+      renderTodaySummaryStrip();
+
+      renderMobileDayPills();
+      renderMealsWeek();
+      renderMealIdeas();
+      renderAgenda();
+      renderReminders();
+      renderGroceries();
+      renderGroceryStaples();
+      renderGroceriesQuickIdeas();
+      renderTodos();
+      refreshIcons();
+    }
+
+    function updateHeaderAndSelects() {
+      const titleEl = document.getElementById('partners-display-title');
+      if (titleEl) {
+        titleEl.textContent = `${state.partners.a} & ${state.partners.b}`;
+      }
+
+      const subEl = document.getElementById('header-subtitle');
+      if (subEl) {
+        const currentDesc = (state.appDescription || DEFAULT_APP_DESCRIPTION).trim();
+        const firstLine = currentDesc.split('\n')[0];
+        subEl.textContent = firstLine.length > 125 ? `${firstLine.slice(0, 122).trim()}…` : firstLine;
+      }
+
+      const moiBtn = document.getElementById('scope-btn-moi');
+      const partBtn = document.getElementById('scope-btn-partenaire');
+      if (moiBtn) moiBtn.textContent = `Moi (${state.partners.a})`;
+      if (partBtn) partBtn.textContent = state.partners.b;
+
+      document.querySelectorAll('.scope-btn').forEach((btn) => {
+        const sc = btn.getAttribute('data-scope');
+        const active = sc === state.partnerScope;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-[#2E2824]', active);
+        btn.classList.toggle('shadow-xs', active);
+        btn.classList.toggle('text-[#786D64]', !active);
+      });
+
+      const eventDaySelect = document.getElementById('event-day');
+      if (eventDaySelect && eventDaySelect.options.length === 0) {
+        DAYS.forEach((d) => {
+          const opt = document.createElement('option');
+          opt.value = d.id;
+          opt.textContent = d.label;
+          eventDaySelect.appendChild(opt);
+        });
+      }
+
+      document.querySelectorAll('.assignee-select').forEach((sel) => {
+        const prev = sel.value || 'both';
+        sel.innerHTML = `
+          <option value="both">Tous (Nous deux)</option>
+          <option value="a">Moi (${escapeHtml(state.partners.a)})</option>
+          <option value="b">Partenaire (${escapeHtml(state.partners.b)})</option>
+        `;
+        sel.value = prev;
+      });
+
+      const remDate = document.getElementById('reminder-date');
+      const remTime = document.getElementById('reminder-time');
+      if (remDate && !remDate.value) remDate.value = formatLocalDateInput(0);
+      if (remTime && !remTime.value) remTime.value = '18:30';
+
+      const notifLabel = document.getElementById('notif-permission-label');
+      if (notifLabel && 'Notification' in window) {
+        if (Notification.permission === 'granted') notifLabel.textContent = 'Notifs actives';
+        else if (Notification.permission === 'denied') notifLabel.textContent = 'Notifs bloquées';
+        else notifLabel.textContent = 'Activer notifs';
+      }
+    }
+
+    function updateTabStyles() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const tab = btn.getAttribute('data-tab');
+        const isActive = tab === state.activeTab;
+        btn.classList.toggle('bg-white', isActive);
+        btn.classList.toggle('text-[#2E2824]', isActive);
+        btn.classList.toggle('shadow-xs', isActive);
+        btn.classList.toggle('text-[#786D64]', !isActive);
+      });
+    }
+
+    function updateViewsVisibility() {
+      document.getElementById('view-meals').classList.toggle('hidden', state.activeTab !== 'meals');
+      document.getElementById('view-agenda').classList.toggle('hidden', state.activeTab !== 'agenda');
+      document.getElementById('view-reminders').classList.toggle('hidden', state.activeTab !== 'reminders');
+      document.getElementById('view-groceries').classList.toggle('hidden', state.activeTab !== 'groceries');
+      document.getElementById('view-todo').classList.toggle('hidden', state.activeTab !== 'todo');
+    }
+
+    function updateBadges() {
+      const pendingReminders = state.reminders.filter((r) => !r.done).length;
+      const bellBadge = document.getElementById('bell-count-badge');
+      const tabRemBadge = document.getElementById('tab-reminders-badge');
+      const mobRemBadge = document.getElementById('reminders-mobile-badge');
+
+      [bellBadge, tabRemBadge, mobRemBadge].forEach((el) => {
+        if (!el) return;
+        el.textContent = pendingReminders;
+        el.classList.toggle('hidden', pendingReminders === 0);
+      });
+
+      const remainingGroceries = state.groceries.filter((item) => !item.checked).length;
+      const gBadge = document.getElementById('groceries-count-badge');
+      const gMobBadge = document.getElementById('groceries-mobile-badge');
+      if (gBadge) {
+        gBadge.textContent = remainingGroceries;
+        gBadge.classList.toggle('hidden', remainingGroceries === 0);
+      }
+      if (gMobBadge) {
+        gMobBadge.textContent = remainingGroceries;
+        gMobBadge.classList.toggle('hidden', remainingGroceries === 0);
+      }
+
+      const remainingTodos = state.todos.filter((t) => !t.done && matchesPartnerScope(t.who)).length;
+      const tBadge = document.getElementById('todo-count-badge');
+      const tMobBadge = document.getElementById('todo-mobile-badge');
+      if (tBadge) {
+        tBadge.textContent = remainingTodos;
+        tBadge.classList.toggle('hidden', remainingTodos === 0);
+      }
+      if (tMobBadge) {
+        tMobBadge.textContent = remainingTodos;
+        tMobBadge.classList.toggle('hidden', remainingTodos === 0);
+      }
+    }
+
+    // Bandeau "Aujourd'hui" : coup d'œil immédiat sur repas du jour, rappels, courses et to-do
+    function renderTodaySummaryStrip() {
+      const strip = document.getElementById('today-summary-strip');
+      if (!strip) return;
+
+      const jsDay = new Date().getDay(); // 0 = Dimanche, 1 = Lundi...
+      const todayDayObj = jsDay === 0 ? DAYS[6] : DAYS[jsDay - 1];
+      const todayMeals = state.meals[todayDayObj.id] || {};
+      const soirMeal = todayMeals.soir?.title || todayMeals.midi?.title || 'Non défini';
+
+      const openReminders = state.reminders.filter((r) => !r.done && matchesPartnerScope(r.who));
+      const nextRem = [...openReminders].sort((a, b) =>
+        formatDateTimeKey(a.date, a.time).localeCompare(formatDateTimeKey(b.date, b.time))
+      )[0];
+
+      const openGroceries = state.groceries.filter((g) => !g.checked).length;
+      const openTodos = state.todos.filter((t) => !t.done && matchesPartnerScope(t.who)).length;
+
+      strip.innerHTML = `
+        <button data-jump-tab="meals" type="button" class="summary-jump-btn pill-btn text-left p-3 rounded-2xl bg-white border border-[#E8DFD3] hover:border-[#C86D51] cursor-pointer">
+          <div class="text-[11px] font-semibold text-[#C86D51] uppercase tracking-wide">Aujourd'hui · Repas</div>
+          <div class="text-xs sm:text-sm font-bold text-[#2E2824] truncate mt-0.5">${escapeHtml(soirMeal)}</div>
+        </button>
+
+        <button data-jump-tab="reminders" type="button" class="summary-jump-btn pill-btn text-left p-3 rounded-2xl bg-white border border-[#E8DFD3] hover:border-[#C86D51] cursor-pointer">
+          <div class="text-[11px] font-semibold text-[#AD583E] uppercase tracking-wide">Rappels (${openReminders.length})</div>
+          <div class="text-xs sm:text-sm font-bold text-[#2E2824] truncate mt-0.5">${nextRem ? escapeHtml(`${nextRem.time} · ${nextRem.title}`) : 'Aucun rappel en attente'}</div>
+        </button>
+
+        <button data-jump-tab="groceries" type="button" class="summary-jump-btn pill-btn text-left p-3 rounded-2xl bg-white border border-[#E8DFD3] hover:border-[#5E7D68] cursor-pointer">
+          <div class="text-[11px] font-semibold text-[#3F5A48] uppercase tracking-wide">Courses</div>
+          <div class="text-xs sm:text-sm font-bold text-[#2E2824] truncate mt-0.5">${openGroceries} article${openGroceries > 1 ? 's' : ''} à prendre</div>
+        </button>
+
+        <button data-jump-tab="todo" type="button" class="summary-jump-btn pill-btn text-left p-3 rounded-2xl bg-white border border-[#E8DFD3] hover:border-[#5E7D68] cursor-pointer">
+          <div class="text-[11px] font-semibold text-[#786D64] uppercase tracking-wide">To-Do</div>
+          <div class="text-xs sm:text-sm font-bold text-[#2E2824] truncate mt-0.5">${openTodos} tâche${openTodos > 1 ? 's' : ''} restante${openTodos > 1 ? 's' : ''}</div>
+        </button>
+      `;
+
+      strip.querySelectorAll('.summary-jump-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetTab = btn.getAttribute('data-jump-tab');
+          if (targetTab) {
+            state.activeTab = targetTab;
+            saveState();
+            updateTabStyles();
+            updateViewsVisibility();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // ONGLET 1 : REPAS
+    // =========================================================================
+    function renderMobileDayPills() {
+      const container = document.getElementById('mobile-day-pills');
+      if (!container) return;
+      container.innerHTML = '';
+
+      DAYS.forEach((day) => {
+        const isSelected = state.selectedMobileDay === day.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = day.short;
+        btn.className = `pill-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer border ${
+          isSelected
+            ? 'bg-[#C86D51] text-white border-[#C86D51]'
+            : 'bg-white text-[#786D64] border-[#E8DFD3]'
+        }`;
+        btn.addEventListener('click', () => {
+          state.selectedMobileDay = day.id;
+          saveState();
+          renderMobileDayPills();
+          document.getElementById(`day-card-${day.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderMealsWeek() {
+      const grid = document.getElementById('meals-week-grid');
+      const summary = document.getElementById('meals-summary-text');
+      if (!grid) return;
+
+      let plannedCount = 0;
+      let doneCount = 0;
+      DAYS.forEach((d) => {
+        ['midi', 'soir'].forEach((slot) => {
+          const item = state.meals[d.id]?.[slot];
+          if (item && item.title && item.title.trim()) {
+            plannedCount++;
+            if (item.done) doneCount++;
+          }
+        });
+      });
+
+      if (summary) {
+        summary.textContent = `${plannedCount}/14 créneaux planifiés cette semaine · ${doneCount} préparé${doneCount > 1 ? 's' : ''}.`;
+      }
+
+      grid.innerHTML = '';
+
+      DAYS.forEach((day) => {
+        const dayMeals = state.meals[day.id] || { midi: null, soir: null };
+        const card = document.createElement('div');
+        card.id = `day-card-${day.id}`;
+        card.className = 'card-soft p-4 flex flex-col justify-between gap-3';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-[#F3ECE2] pb-2.5">
+            <h3 class="font-bold text-base text-[#2E2824]">${day.label}</h3>
+            <span class="text-xs text-[#786D64]">Midi &amp; Soir</span>
+          </div>
+        `;
+
+        const slotsWrapper = document.createElement('div');
+        slotsWrapper.className = 'space-y-2.5';
+
+        ['midi', 'soir'].forEach((slot) => {
+          const meal = dayMeals[slot];
+          const hasTitle = meal && meal.title && meal.title.trim() !== '';
+          const isDone = Boolean(meal && meal.done);
+          const slotLabel = slot === 'midi' ? 'Midi' : 'Soir';
+          const dimmedByScope = hasTitle && !matchesPartnerScope(meal.who);
+
+          const slotBox = document.createElement('div');
+          slotBox.className = `p-3 rounded-2xl border transition-colors ${
+            dimmedByScope ? 'opacity-45' : ''
+          } ${
+            hasTitle
+              ? isDone
+                ? 'bg-[#EAF2EC]/60 border-[#C7DEC9]'
+                : 'bg-[#FAF6F0] border-[#E8DFD3]'
+              : 'bg-white border-dashed border-[#DFD4C7]'
+          }`;
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-2 mb-1';
+          topRow.innerHTML = `<span class="text-xs font-semibold text-[#786D64]">${slotLabel}</span>`;
+
+          if (hasTitle) {
+            const rightActions = document.createElement('div');
+            rightActions.className = 'flex items-center gap-1.5';
+
+            const whoTag = document.createElement('span');
+            whoTag.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${whoBadgeClass(meal.who)}`;
+            whoTag.textContent = whoShortLabel(meal.who);
+            rightActions.appendChild(whoTag);
+
+            const toggleDoneBtn = document.createElement('button');
+            toggleDoneBtn.type = 'button';
+            toggleDoneBtn.className = `pill-btn text-[11px] font-semibold px-2 py-0.5 rounded-full cursor-pointer ${
+              isDone
+                ? 'bg-[#5E7D68] text-white'
+                : 'bg-white border border-[#E8DFD3] text-[#786D64] hover:text-[#2E2824]'
+            }`;
+            toggleDoneBtn.textContent = isDone ? 'Fait' : 'À faire';
+            toggleDoneBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              meal.done = !meal.done;
+              saveState();
+              renderMealsWeek();
+              renderTodaySummaryStrip();
+              showToast(meal.done ? `"${meal.title}" marqué comme fait` : `"${meal.title}" remis à préparer`, 'check');
+            });
+            rightActions.appendChild(toggleDoneBtn);
+            topRow.appendChild(rightActions);
+          }
+
+          slotBox.appendChild(topRow);
+
+          const mealContent = document.createElement('button');
+          mealContent.type = 'button';
+          mealContent.className = 'w-full text-left pt-0.5 cursor-pointer';
+          if (hasTitle) {
+            const ingNames = (meal.ingredients || []).map((i) => (typeof i === 'string' ? i : i.name));
+            mealContent.innerHTML = `
+              <div class="text-sm font-semibold ${isDone ? 'line-through text-[#6C7A70]' : 'text-[#2E2824]'}">
+                ${escapeHtml(meal.title)}
+              </div>
+              ${
+                ingNames.length
+                  ? `<div class="text-[11px] text-[#786D64] mt-0.5 truncate">Ingrédients : ${escapeHtml(ingNames.join(', '))}</div>`
+                  : ''
+              }
+            `;
+          } else {
+            mealContent.innerHTML = `<div class="text-xs font-medium text-[#9A8E83] py-0.5">+ Ajouter un repas</div>`;
+          }
+
+          mealContent.addEventListener('click', () => openMealModal(day.id, slot));
+          slotBox.appendChild(mealContent);
+          slotsWrapper.appendChild(slotBox);
+        });
+
+        card.appendChild(slotsWrapper);
+        grid.appendChild(card);
+      });
+    }
+
+    function openMealModal(dayId, slot) {
+      const dayObj = DAYS.find((d) => d.id === dayId);
+      const currentMeal = state.meals[dayId]?.[slot] || { title: '', who: 'both', done: false, ingredients: [] };
+      editingMealContext = { dayId, slot };
+
+      const ingNames = (currentMeal.ingredients || []).map((i) => (typeof i === 'string' ? i : i.name));
+      document.getElementById('meal-modal-slot-label').textContent = `${dayObj ? dayObj.label : dayId} · ${slot === 'midi' ? 'Midi' : 'Soir'}`;
+      document.getElementById('meal-modal-title').textContent = currentMeal.title ? 'Modifier le repas' : 'Planifier un repas';
+      document.getElementById('meal-name-input').value = currentMeal.title || '';
+      document.getElementById('meal-who-select').value = currentMeal.who || 'both';
+      document.getElementById('meal-ingredients-input').value = ingNames.join(', ');
+      document.getElementById('meal-done-checkbox').checked = Boolean(currentMeal.done);
+
+      document.getElementById('meal-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('meal-name-input').focus(), 50);
+    }
+
+    function closeMealModal() {
+      editingMealContext = null;
+      document.getElementById('meal-modal').classList.add('hidden');
+    }
+
+    function renderMealIdeas() {
+      const grid = document.getElementById('meal-ideas-grid');
+      if (!grid) return;
+
+      document.querySelectorAll('.idea-filter-btn').forEach((btn) => {
+        const f = btn.getAttribute('data-idea-filter');
+        const active = f === state.ideaFilter;
+        btn.classList.toggle('bg-[#2E2824]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-[#F3ECE2]', !active);
+        btn.classList.toggle('text-[#786D64]', !active);
+      });
+
+      const filtered = MEAL_IDEAS.filter((idea) => state.ideaFilter === 'all' || idea.tag === state.ideaFilter);
+      grid.innerHTML = '';
+
+      filtered.forEach((idea) => {
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD3] flex flex-col justify-between gap-3';
+        const ingText = idea.ingredients.map((i) => i.name).join(' · ');
+
+        card.innerHTML = `
+          <div>
+            <span class="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white text-[#C86D51] border border-[#E8DFD3] mb-2">
+              ${escapeHtml(idea.tagLabel)}
+            </span>
+            <h4 class="font-bold text-sm text-[#2E2824]">${escapeHtml(idea.title)}</h4>
+            <p class="text-xs text-[#786D64] mt-1">${escapeHtml(ingText)}</p>
+          </div>
+        `;
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-2 pt-1';
+
+        const addToPlanningBtn = document.createElement('button');
+        addToPlanningBtn.type = 'button';
+        addToPlanningBtn.className = 'pill-btn flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-[#C86D51] hover:bg-[#AD583E] text-white cursor-pointer';
+        addToPlanningBtn.textContent = '+ Au planning';
+        addToPlanningBtn.addEventListener('click', () => injectIdeaIntoNextFreeSlot(idea));
+
+        const addToGroceriesBtn = document.createElement('button');
+        addToGroceriesBtn.type = 'button';
+        addToGroceriesBtn.className = 'pill-btn py-2 px-3 rounded-xl text-xs font-semibold bg-[#EAF2EC] hover:bg-[#DCEAE0] text-[#3F5A48] cursor-pointer';
+        addToGroceriesBtn.textContent = '+ Courses';
+        addToGroceriesBtn.addEventListener('click', () => addIngredientsToGroceries(idea.ingredients, idea.title));
+
+        actions.appendChild(addToPlanningBtn);
+        actions.appendChild(addToGroceriesBtn);
+        card.appendChild(actions);
+        grid.appendChild(card);
+      });
+    }
+
+    function injectIdeaIntoNextFreeSlot(idea) {
+      let targetDay = null;
+      let targetSlot = null;
+
+      for (const d of DAYS) {
+        const soir = state.meals[d.id]?.soir;
+        if (!soir || !soir.title || !soir.title.trim()) {
+          targetDay = d.id;
+          targetSlot = 'soir';
+          break;
+        }
+      }
+      if (!targetDay) {
+        targetDay = 'lundi';
+        targetSlot = 'soir';
+      }
+
+      state.meals[targetDay][targetSlot] = {
+        title: idea.title,
+        who: 'both',
+        done: false,
+        ingredients: [...idea.ingredients]
+      };
+
+      saveState();
+      renderMealsWeek();
+      renderTodaySummaryStrip();
+      const dayLabel = DAYS.find((d) => d.id === targetDay)?.label || targetDay;
+      showToast(`"${idea.title}" ajouté le ${dayLabel} (${targetSlot})`, 'utensils');
+    }
+
+    function pickRandomTonightMeal() {
+      const idea = MEAL_IDEAS[Math.floor(Math.random() * MEAL_IDEAS.length)];
+      if (!idea) return;
+      const jsDay = new Date().getDay();
+      const todayDayId = jsDay === 0 ? 'dimanche' : DAYS[jsDay - 1].id;
+      const todayLabel = DAYS.find((d) => d.id === todayDayId)?.label || "Aujourd'hui";
+
+      state.meals[todayDayId].soir = {
+        title: idea.title,
+        who: 'both',
+        done: false,
+        ingredients: [...idea.ingredients]
+      };
+      saveState();
+      renderMealsWeek();
+      renderTodaySummaryStrip();
+      showToast(`Idée du soir (${todayLabel}) : ${idea.title}`, 'shuffle');
+    }
+
+    // =========================================================================
+    // ONGLET 2 : AGENDA
+    // =========================================================================
+    function renderCategoryButtons() {
+      document.querySelectorAll('.cat-choice-btn').forEach((btn) => {
+        const cat = btn.getAttribute('data-cat');
+        const active = cat === state.eventCategoryForm;
+        btn.className = 'cat-choice-btn pill-btn py-2 px-2.5 rounded-xl text-xs font-semibold border cursor-pointer text-center';
+        if (active) {
+          btn.classList.add('text-white', 'border-transparent');
+          if (cat === 'a-deux') btn.classList.add('bg-[#C86D51]');
+          else if (cat === 'perso') btn.classList.add('bg-[#5E7D68]');
+          else btn.classList.add('bg-[#786D64]');
+        } else {
+          btn.classList.add('border-[#E8DFD3]', 'bg-[#FAF6F0]', 'text-[#786D64]', 'hover:text-[#2E2824]');
+        }
+      });
+    }
+
+    function getCategoryMeta(cat) {
+      if (cat === 'a-deux') return { label: 'À deux', badgeClass: 'bg-[#F9EAE5] text-[#AD583E]' };
+      if (cat === 'perso') return { label: 'Perso', badgeClass: 'bg-[#EAF2EC] text-[#3F5A48]' };
+      return { label: 'Maison', badgeClass: 'bg-[#F3ECE2] text-[#5B5047]' };
+    }
+
+    function renderAgenda() {
+      document.querySelectorAll('.agenda-filter-btn').forEach((btn) => {
+        const f = btn.getAttribute('data-agenda-filter');
+        const active = f === state.agendaFilter;
+        btn.classList.toggle('bg-[#2E2824]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-[#F3ECE2]', !active);
+        btn.classList.toggle('text-[#786D64]', !active);
+      });
+
+      const container = document.getElementById('agenda-list-container');
+      const counter = document.getElementById('agenda-counter');
+      if (!container) return;
+
+      const filteredEvents = state.events.filter(
+        (ev) => (state.agendaFilter === 'all' || ev.category === state.agendaFilter) && matchesPartnerScope(ev.who)
+      );
+
+      if (counter) {
+        const aDeuxCount = filteredEvents.filter((e) => e.category === 'a-deux' && !e.done).length;
+        counter.textContent = `${filteredEvents.length} événement${filteredEvents.length > 1 ? 's' : ''} · ${aDeuxCount} moment${aDeuxCount > 1 ? 's' : ''} à deux`;
+      }
+
+      container.innerHTML = '';
+
+      if (filteredEvents.length === 0) {
+        container.innerHTML = `
+          <div class="card-soft p-8 text-center">
+            <p class="text-sm font-semibold text-[#2E2824]">Aucun événement sur ce filtre</p>
+            <p class="text-xs text-[#786D64] mt-1">Ajoutez un moment à deux ou changez de filtre.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const dayOrder = DAYS.reduce((acc, d, idx) => ({ ...acc, [d.id]: idx }), {});
+      const sorted = [...filteredEvents].sort((a, b) => (dayOrder[a.day] ?? 99) - (dayOrder[b.day] ?? 99));
+
+      sorted.forEach((ev) => {
+        const dayObj = DAYS.find((d) => d.id === ev.day);
+        const catMeta = getCategoryMeta(ev.category);
+
+        const row = document.createElement('div');
+        row.className = `card-soft p-4 flex items-center justify-between gap-3 ${ev.done ? 'opacity-60' : ''}`;
+
+        const left = document.createElement('div');
+        left.className = 'flex items-start gap-3 min-w-0';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(ev.done);
+        checkbox.className = 'mt-1 w-4 h-4 accent-[#5E7D68] cursor-pointer shrink-0';
+        checkbox.addEventListener('change', () => {
+          ev.done = checkbox.checked;
+          saveState();
+          renderAgenda();
+        });
+
+        const textBlock = document.createElement('div');
+        textBlock.className = 'min-w-0';
+        textBlock.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span class="text-xs font-bold text-[#2E2824]">${dayObj ? dayObj.label : ev.day}</span>
+            ${ev.time ? `<span class="text-xs text-[#786D64]">· ${escapeHtml(ev.time)}</span>` : ''}
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${catMeta.badgeClass}">${catMeta.label}</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${whoBadgeClass(ev.who)}">${escapeHtml(whoShortLabel(ev.who))}</span>
+          </div>
+          <p class="text-sm font-semibold text-[#2E2824] ${ev.done ? 'line-through text-[#786D64]' : ''}">
+            ${escapeHtml(ev.title)}
+          </p>
+        `;
+
+        left.appendChild(checkbox);
+        left.appendChild(textBlock);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'pill-btn p-2 rounded-xl text-xs text-[#786D64] hover:text-[#AD583E] hover:bg-[#F9EAE5] cursor-pointer shrink-0';
+        deleteBtn.textContent = 'Supprimer';
+        deleteBtn.addEventListener('click', () => {
+          state.events = state.events.filter((item) => item.id !== ev.id);
+          saveState();
+          renderAgenda();
+          showToast('Événement supprimé', 'trash-2');
+        });
+
+        row.appendChild(left);
+        row.appendChild(deleteBtn);
+        container.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // ONGLET 3 : RAPPELS (REMINDERS, SNOOZE +1H / DEMAIN & LIVE ALERT)
+    // =========================================================================
+    function isReminderDueNow(rem) {
+      if (!rem || rem.done || !rem.date || !rem.time) return false;
+      const target = new Date(`${rem.date}T${rem.time}`);
+      if (Number.isNaN(target.getTime())) return false;
+      return Date.now() >= target.getTime();
+    }
+
+    function getReminderCategoryMeta(cat) {
+      switch (cat) {
+        case 'important':
+          return { label: 'Important', cls: 'bg-[#F9EAE5] text-[#AD583E]' };
+        case 'maison':
+          return { label: 'Maison', cls: 'bg-[#F3ECE2] text-[#5B5047]' };
+        case 'a-deux':
+          return { label: 'À deux', cls: 'bg-[#F9EAE5] text-[#C86D51]' };
+        case 'courses':
+          return { label: 'Courses', cls: 'bg-[#EAF2EC] text-[#3F5A48]' };
+        default:
+          return { label: 'Rappel', cls: 'bg-[#F3ECE2] text-[#5B5047]' };
+      }
+    }
+
+    function snoozeReminderByHour(remId) {
+      const rem = state.reminders.find((r) => r.id === remId);
+      if (!rem) return;
+      const base = new Date(`${rem.date}T${rem.time}`);
+      const next = Number.isNaN(base.getTime()) ? new Date(Date.now() + 3600000) : new Date(base.getTime() + 3600000);
+      rem.date = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+      rem.time = `${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}`;
+      rem.done = false;
+      rem.notified = false;
+      if (activeAlertReminderId === remId) {
+        activeAlertReminderId = null;
+        document.getElementById('due-reminder-alert')?.classList.add('hidden');
+      }
+      saveState();
+      renderAll();
+      showToast(`Rappel reporté à ${rem.time}`, 'clock');
+    }
+
+    function snoozeReminderTomorrow(remId) {
+      const rem = state.reminders.find((r) => r.id === remId);
+      if (!rem) return;
+      const base = new Date(`${rem.date}T${rem.time}`);
+      const next = Number.isNaN(base.getTime()) ? new Date(Date.now() + 86400000) : new Date(base.getTime() + 86400000);
+      rem.date = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+      rem.done = false;
+      rem.notified = false;
+      if (activeAlertReminderId === remId) {
+        activeAlertReminderId = null;
+        document.getElementById('due-reminder-alert')?.classList.add('hidden');
+      }
+      saveState();
+      renderAll();
+      showToast('Rappel reporté à demain', 'calendar');
+    }
+
+    function renderReminders() {
+      document.querySelectorAll('.reminder-filter-btn').forEach((btn) => {
+        const f = btn.getAttribute('data-reminder-filter');
+        const active = f === state.reminderFilter;
+        btn.classList.toggle('bg-[#2E2824]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-[#F3ECE2]', !active);
+        btn.classList.toggle('text-[#786D64]', !active);
+      });
+
+      const container = document.getElementById('reminders-list-container');
+      const summary = document.getElementById('reminders-summary-text');
+      if (!container) return;
+
+      const scoped = state.reminders.filter((r) => matchesPartnerScope(r.who));
+      const dueCount = scoped.filter((r) => !r.done && isReminderDueNow(r)).length;
+      const activeCount = scoped.filter((r) => !r.done).length;
+
+      if (summary) {
+        summary.textContent = `${activeCount} rappel${activeCount > 1 ? 's' : ''} actif${activeCount > 1 ? 's' : ''} · ${dueCount} à traiter maintenant.`;
+      }
+
+      const filtered = scoped.filter((r) => {
+        if (state.reminderFilter === 'active') return !r.done;
+        if (state.reminderFilter === 'done') return r.done;
+        return true;
+      });
+
+      const sorted = [...filtered].sort((a, b) =>
+        formatDateTimeKey(a.date, a.time).localeCompare(formatDateTimeKey(b.date, b.time))
+      );
+
+      container.innerHTML = '';
+
+      if (sorted.length === 0) {
+        container.innerHTML = `
+          <div class="card-soft p-8 text-center">
+            <p class="text-sm font-semibold text-[#2E2824]">Aucun rappel dans cette vue</p>
+            <p class="text-xs text-[#786D64] mt-1">Ajoutez un rappel avec une date et une heure à gauche.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const todayStr = formatLocalDateInput(0);
+      const tomorrowStr = formatLocalDateInput(1);
+
+      sorted.forEach((rem) => {
+        const isDue = !rem.done && isReminderDueNow(rem);
+        const catMeta = getReminderCategoryMeta(rem.category);
+        const dayLabel = rem.date === todayStr ? "Aujourd'hui" : rem.date === tomorrowStr ? 'Demain' : rem.date;
+
+        const card = document.createElement('div');
+        card.className = `card-soft p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border ${
+          isDue ? 'border-[#C86D51] bg-[#FFFDFB]' : 'border-[#E8DFD3]'
+        } ${rem.done ? 'opacity-60' : ''}`;
+
+        const left = document.createElement('div');
+        left.className = 'flex items-start gap-3 min-w-0';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = Boolean(rem.done);
+        cb.className = 'mt-1 w-4 h-4 accent-[#5E7D68] cursor-pointer shrink-0';
+        cb.addEventListener('change', () => {
+          rem.done = cb.checked;
+          if (rem.done && activeAlertReminderId === rem.id) {
+            activeAlertReminderId = null;
+            document.getElementById('due-reminder-alert')?.classList.add('hidden');
+          }
+          saveState();
+          renderAll();
+        });
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0';
+        info.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span class="text-xs font-bold ${isDue ? 'text-[#C86D51]' : 'text-[#2E2824]'}">${escapeHtml(dayLabel)} · ${escapeHtml(rem.time)}</span>
+            ${isDue ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#C86D51] text-white">À l\'heure</span>' : ''}
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${catMeta.cls}">${escapeHtml(catMeta.label)}</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${whoBadgeClass(rem.who)}">${escapeHtml(whoShortLabel(rem.who))}</span>
+          </div>
+          <p class="text-sm font-semibold text-[#2E2824] ${rem.done ? 'line-through text-[#786D64]' : ''}">
+            ${escapeHtml(rem.title)}
+          </p>
+        `;
+
+        left.appendChild(cb);
+        left.appendChild(info);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap items-center gap-1.5 self-end sm:self-center shrink-0';
+
+        if (!rem.done) {
+          const plus1hBtn = document.createElement('button');
+          plus1hBtn.type = 'button';
+          plus1hBtn.className = 'pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#F3ECE2] text-[#2E2824] hover:bg-[#E8DFD3] cursor-pointer';
+          plus1hBtn.textContent = '+1h';
+          plus1hBtn.addEventListener('click', () => snoozeReminderByHour(rem.id));
+
+          const tomorrowBtn = document.createElement('button');
+          tomorrowBtn.type = 'button';
+          tomorrowBtn.className = 'pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#F3ECE2] text-[#2E2824] hover:bg-[#E8DFD3] cursor-pointer';
+          tomorrowBtn.textContent = 'Demain';
+          tomorrowBtn.addEventListener('click', () => snoozeReminderTomorrow(rem.id));
+
+          actions.appendChild(plus1hBtn);
+          actions.appendChild(tomorrowBtn);
+        }
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pill-btn px-2.5 py-1.5 rounded-xl text-xs text-[#786D64] hover:text-[#AD583E] hover:bg-[#F9EAE5] cursor-pointer';
+        delBtn.textContent = 'Supprimer';
+        delBtn.addEventListener('click', () => {
+          state.reminders = state.reminders.filter((item) => item.id !== rem.id);
+          saveState();
+          renderAll();
+          showToast('Rappel supprimé', 'trash-2');
+        });
+
+        actions.appendChild(delBtn);
+        card.appendChild(left);
+        card.appendChild(actions);
+        container.appendChild(card);
+      });
+    }
+
+    // Vérification régulière des rappels arrivés à échéance
+    function checkDueRemindersTick() {
+      const due = state.reminders.find((r) => !r.done && isReminderDueNow(r) && !r.notified);
+      if (!due) return;
+
+      due.notified = true;
+      activeAlertReminderId = due.id;
+      saveState();
+
+      const alertEl = document.getElementById('due-reminder-alert');
+      const titleEl = document.getElementById('due-reminder-alert-title');
+      const metaEl = document.getElementById('due-reminder-alert-meta');
+
+      if (alertEl && titleEl && metaEl) {
+        titleEl.textContent = due.title;
+        metaEl.textContent = `Prévu à ${due.time} · ${whoLabel(due.who)}`;
+        alertEl.classList.remove('hidden');
+        refreshIcons();
+      }
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('À Deux — Rappel', {
+            body: `${due.title} (${due.time})`
+          });
+        } catch (err) {
+          // Ignoré si le contexte refuse la notification native
+        }
+      }
+
+      renderReminders();
+      renderTodaySummaryStrip();
+    }
+
+    // =========================================================================
+    // ONGLET 4 : COURSES (RICHER SHOPPING LIST BY RAYON + STAPLES)
+    // =========================================================================
+    function addIngredientsToGroceries(ingredients, sourceLabel = '') {
+      if (!ingredients || ingredients.length === 0) {
+        showToast('Aucun ingrédient à ajouter', 'shopping-basket');
+        return;
+      }
+
+      let addedCount = 0;
+      ingredients.forEach((raw) => {
+        const name = typeof raw === 'string' ? raw.trim() : String(raw.name || '').trim();
+        const rayon = typeof raw === 'object' && raw.rayon ? raw.rayon : 'epicerie';
+        if (!name) return;
+
+        const alreadyOpen = state.groceries.some(
+          (item) => item.name.toLowerCase() === name.toLowerCase() && !item.checked
+        );
+        if (!alreadyOpen) {
+          state.groceries.unshift({
+            id: `gr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            name,
+            rayon,
+            checked: false
+          });
+          addedCount++;
+        }
+      });
+
+      saveState();
+      renderGroceries();
+      updateBadges();
+      renderTodaySummaryStrip();
+
+      if (addedCount > 0) {
+        showToast(
+          `${addedCount} article${addedCount > 1 ? 's' : ''} ajouté${addedCount > 1 ? 's' : ''} aux courses${sourceLabel ? ` (${sourceLabel})` : ''}`,
+          'shopping-basket'
+        );
+      } else {
+        showToast('Déjà présent dans la liste de courses', 'check');
+      }
+    }
+
+    function renderGroceries() {
+      document.querySelectorAll('.rayon-filter-btn').forEach((btn) => {
+        const f = btn.getAttribute('data-rayon-filter');
+        const active = f === state.rayonFilter;
+        btn.classList.toggle('bg-[#2E2824]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-[#F3ECE2]', !active);
+        btn.classList.toggle('text-[#786D64]', !active);
+      });
+
+      const listEl = document.getElementById('groceries-list');
+      const progressEl = document.getElementById('groceries-progress-text');
+      if (!listEl) return;
+
+      const total = state.groceries.length;
+      const checkedCount = state.groceries.filter((g) => g.checked).length;
+
+      if (progressEl) {
+        progressEl.textContent =
+          total === 0
+            ? 'Votre liste de courses est vide.'
+            : `${total - checkedCount} article${total - checkedCount > 1 ? 's' : ''} restant${total - checkedCount > 1 ? 's' : ''} sur ${total}.`;
+      }
+
+      listEl.innerHTML = '';
+
+      const visibleRayons = RAYONS.filter((r) => state.rayonFilter === 'all' || r.id === state.rayonFilter);
+      let anyItemRendered = false;
+
+      visibleRayons.forEach((rayon) => {
+        const items = state.groceries
+          .filter((g) => (g.rayon || 'epicerie') === rayon.id)
+          .sort((a, b) => Number(a.checked) - Number(b.checked));
+
+        if (items.length === 0 && state.rayonFilter === 'all') return;
+        anyItemRendered = true;
+
+        const section = document.createElement('div');
+        section.className = 'rounded-2xl bg-[#FAF6F0] border border-[#E8DFD3] p-3.5 space-y-2';
+
+        section.innerHTML = `
+          <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#5B5047]">
+              <i data-lucide="${rayon.icon}" class="w-3.5 h-3.5 text-[#5E7D68]"></i>
+              <span>${escapeHtml(rayon.label)}</span>
+            </div>
+            <span class="text-[11px] font-semibold text-[#786D64]">${items.filter((i) => !i.checked).length} restant(s)</span>
+          </div>
+        `;
+
+        if (items.length === 0) {
+          section.innerHTML += `<p class="text-xs text-[#9A8E83] px-1 py-1">Aucun article dans ce rayon.</p>`;
+        } else {
+          items.forEach((item) => {
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border ${
+              item.checked ? 'bg-white/60 border-[#EFE7DC] text-[#9A8E83]' : 'bg-white border-[#E8DFD3] text-[#2E2824]'
+            }`;
+
+            const label = document.createElement('label');
+            label.className = 'flex items-center gap-2.5 flex-1 cursor-pointer select-none min-w-0';
+
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = Boolean(item.checked);
+            cb.className = 'w-4 h-4 accent-[#5E7D68] cursor-pointer shrink-0';
+            cb.addEventListener('change', () => {
+              item.checked = cb.checked;
+              saveState();
+              renderGroceries();
+              updateBadges();
+              renderTodaySummaryStrip();
+            });
+
+            const span = document.createElement('span');
+            span.className = `text-sm font-medium truncate ${item.checked ? 'line-through' : ''}`;
+            span.textContent = item.name;
+
+            label.appendChild(cb);
+            label.appendChild(span);
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'pill-btn px-2 py-1 rounded-lg text-xs text-[#786D64] hover:text-[#AD583E] hover:bg-[#F9EAE5] cursor-pointer';
+            removeBtn.textContent = '✕';
+            removeBtn.addEventListener('click', () => {
+              state.groceries = state.groceries.filter((g) => g.id !== item.id);
+              saveState();
+              renderGroceries();
+              updateBadges();
+              renderTodaySummaryStrip();
+            });
+
+            row.appendChild(label);
+            row.appendChild(removeBtn);
+            section.appendChild(row);
+          });
+        }
+
+        listEl.appendChild(section);
+      });
+
+      if (!anyItemRendered) {
+        listEl.innerHTML = `
+          <div class="p-8 rounded-2xl bg-[#FAF6F0] border border-dashed border-[#E8DFD3] text-center">
+            <p class="text-sm font-medium text-[#786D64]">Aucun article dans votre liste de courses.</p>
+          </div>
+        `;
+      }
+
+      refreshIcons();
+    }
+
+    function renderGroceryStaples() {
+      const container = document.getElementById('grocery-staple-chips');
+      if (!container) return;
+      container.innerHTML = '';
+
+      GROCERY_STAPLES.forEach((st) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#FAF6F0] hover:bg-[#EAF2EC] text-[#2E2824] hover:text-[#3F5A48] border border-[#E8DFD3] cursor-pointer';
+        btn.textContent = `+ ${st.name}`;
+        btn.addEventListener('click', () => addIngredientsToGroceries([st]));
+        container.appendChild(btn);
+      });
+    }
+
+    function renderGroceriesQuickIdeas() {
+      const container = document.getElementById('groceries-quick-ideas');
+      if (!container) return;
+      container.innerHTML = '';
+
+      MEAL_IDEAS.forEach((idea) => {
+        const box = document.createElement('div');
+        box.className = 'p-3 rounded-2xl bg-[#FAF6F0] border border-[#E8DFD3] flex items-center justify-between gap-2';
+        box.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm font-semibold text-[#2E2824] truncate">${escapeHtml(idea.title)}</p>
+            <p class="text-[11px] text-[#786D64] truncate">${escapeHtml(idea.ingredients.map((i) => i.name).join(', '))}</p>
+          </div>
+        `;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pill-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#5E7D68] hover:bg-[#4B6654] text-white shrink-0 cursor-pointer';
+        btn.textContent = '+ Ajouter';
+        btn.addEventListener('click', () => addIngredientsToGroceries(idea.ingredients, idea.title));
+
+        box.appendChild(btn);
+        container.appendChild(box);
+      });
+    }
+
+    // =========================================================================
+    // ONGLET 5 : TO-DO LIST (TÂCHES DU QUOTIDIEN)
+    // =========================================================================
+    function getTodoTagMeta(tag) {
+      switch (tag) {
+        case 'aujourd-hui':
+          return { label: "Aujourd'hui", cls: 'bg-[#F9EAE5] text-[#AD583E]' };
+        case 'cette-semaine':
+          return { label: 'Cette semaine', cls: 'bg-[#EAF2EC] text-[#3F5A48]' };
+        case 'maison':
+          return { label: 'Maison', cls: 'bg-[#F3ECE2] text-[#5B5047]' };
+        case 'perso':
+          return { label: 'Perso', cls: 'bg-[#EFECE8] text-[#6A5F56]' };
+        default:
+          return { label: 'Tâche', cls: 'bg-[#F3ECE2] text-[#5B5047]' };
+      }
+    }
+
+    function renderTodos() {
+      document.querySelectorAll('.todo-filter-btn').forEach((btn) => {
+        const f = btn.getAttribute('data-todo-filter');
+        const active = f === state.todoFilter;
+        btn.classList.toggle('bg-[#2E2824]', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('bg-[#F3ECE2]', !active);
+        btn.classList.toggle('text-[#786D64]', !active);
+      });
+
+      const scopedTodos = state.todos.filter((t) => matchesPartnerScope(t.who));
+      const doneCount = scopedTodos.filter((t) => t.done).length;
+      const totalCount = scopedTodos.length;
+      const pct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+
+      const labelEl = document.getElementById('todo-progress-label');
+      const barEl = document.getElementById('todo-progress-bar');
+      if (labelEl) {
+        labelEl.textContent = `${doneCount} / ${totalCount} tâche${totalCount > 1 ? 's' : ''} terminée${doneCount > 1 ? 's' : ''} (${pct}%)`;
+      }
+      if (barEl) {
+        barEl.style.width = `${pct}%`;
+      }
+
+      const container = document.getElementById('todo-list-container');
+      if (!container) return;
+
+      const filtered = scopedTodos
+        .filter((t) => state.todoFilter === 'all' || t.tag === state.todoFilter)
+        .sort((a, b) => Number(a.done) - Number(b.done));
+
+      container.innerHTML = '';
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="card-soft p-8 text-center">
+            <p class="text-sm font-semibold text-[#2E2824]">Aucune tâche sur ce filtre</p>
+            <p class="text-xs text-[#786D64] mt-1">Ajoutez une tâche ou changez de filtre.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((todo) => {
+        const tagMeta = getTodoTagMeta(todo.tag);
+        const card = document.createElement('div');
+        card.className = `card-soft p-3.5 flex items-center justify-between gap-3 ${todo.done ? 'opacity-60' : ''}`;
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-3 min-w-0';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = Boolean(todo.done);
+        cb.className = 'w-4 h-4 accent-[#5E7D68] cursor-pointer shrink-0';
+        cb.addEventListener('change', () => {
+          todo.done = cb.checked;
+          saveState();
+          renderTodos();
+          updateBadges();
+          renderTodaySummaryStrip();
+        });
+
+        const textWrap = document.createElement('div');
+        textWrap.className = 'min-w-0';
+        textWrap.innerHTML = `
+          <p class="text-sm font-semibold text-[#2E2824] truncate ${todo.done ? 'line-through text-[#786D64]' : ''}">
+            ${escapeHtml(todo.title)}
+          </p>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+    function renderAboutModalContent() {
+      const text = (state.appDescription && state.appDescription.trim())
+        ? state.appDescription.trim()
+        : DEFAULT_APP_DESCRIPTION;
+      const displayEl = document.getElementById('about-description-display');
+      const inputEl = document.getElementById('about-description-input');
+      if (displayEl) displayEl.textContent = text;
+      if (inputEl && document.activeElement !== inputEl) inputEl.value = text;
+    }
+
+    function openAboutModal() {
+      renderAboutModalContent();
+      const inputEl = document.getElementById('about-description-input');
+      if (inputEl) {
+        inputEl.value = (state.appDescription && state.appDescription.trim())
+          ? state.appDescription.trim()
+          : DEFAULT_APP_DESCRIPTION;
+      }
+      document.getElementById('about-modal')?.classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeAboutModal() {
+      document.getElementById('about-modal')?.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // ÉCOUTEURS D'ÉVÉNEMENTS & INITIALISATION
+    // =========================================================================
+    function resetDemoData() {
+      state = createDefaultState();
+      saveState();
+      renderAll();
+      showToast('Données de démonstration réinitialisées', 'rotate-ccw');
+    }
+
+    function bindEvents() {
+      // Navigation onglets (desktop + mobile)
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-tab');
+          if (!tab) return;
+          state.activeTab = tab;
+          saveState();
+          updateTabStyles();
+          updateViewsVisibility();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // Filtre de vue partenaire (Tous / Moi / Partenaire)
+      document.querySelectorAll('.scope-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.partnerScope = btn.getAttribute('data-scope') || 'all';
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Cloche de l'en-tête -> ouvre Rappels
+      document.getElementById('btn-header-bell')?.addEventListener('click', () => {
+        state.activeTab = 'reminders';
+        saveState();
+        updateTabStyles();
+        updateViewsVisibility();
+      });
+
+      // Toast fermeture & réinitialisation démo
+      document.getElementById('toast-close')?.addEventListener('click', () => {
+        document.getElementById('toast-banner')?.classList.add('hidden');
+      });
+      document.getElementById('btn-reset-demo')?.addEventListener('click', resetDemoData);
+      document.getElementById('btn-footer-reset')?.addEventListener('click', resetDemoData);
+
+      // Modale prénoms
+      document.getElementById('btn-edit-partners')?.addEventListener('click', () => {
+        document.getElementById('partner-a-input').value = state.partners.a;
+        document.getElementById('partner-b-input').value = state.partners.b;
+        document.getElementById('partners-modal').classList.remove('hidden');
+      });
+      document.getElementById('partners-modal-close')?.addEventListener('click', () => {
+        document.getElementById('partners-modal').classList.add('hidden');
+      });
+      document.getElementById('partners-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const a = document.getElementById('partner-a-input').value.trim();
+        const b = document.getElementById('partner-b-input').value.trim();
+        if (a && b) {
+          state.partners = { a, b };
+          saveState();
+          renderAll();
+          document.getElementById('partners-modal').classList.add('hidden');
+          showToast(`Prénoms enregistrés : ${a} & ${b}`, 'heart');
+        }
+      });
+
+      // Modale À propos / Description modifiable
+      document.getElementById('btn-open-about')?.addEventListener('click', openAboutModal);
+      document.getElementById('btn-footer-about')?.addEventListener('click', openAboutModal);
+      document.getElementById('about-modal-close')?.addEventListener('click', closeAboutModal);
+      document.getElementById('about-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'about-modal') closeAboutModal();
+      });
+      document.getElementById('about-description-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inputEl = document.getElementById('about-description-input');
+        const nextDesc = (inputEl ? inputEl.value : '').trim() || DEFAULT_APP_DESCRIPTION;
+        state.appDescription = nextDesc;
+        saveState();
+        renderAll();
+        showToast('Description enregistrée dans l\'application', 'info');
+      });
+      document.getElementById('about-description-reset-btn')?.addEventListener('click', () => {
+        state.appDescription = DEFAULT_APP_DESCRIPTION;
+        saveState();
+        const inputEl = document.getElementById('about-description-input');
+        if (inputEl) inputEl.value = DEFAULT_APP_DESCRIPTION;
+        renderAll();
+        showToast('Description par défaut restaurée', 'rotate-ccw');
+      });
+
+      // Modale repas
+      document.getElementById('meal-modal-close')?.addEventListener('click', closeMealModal);
+      document.getElementById('meal-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'meal-modal') closeMealModal();
+      });
+      document.getElementById('meal-modal-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!editingMealContext) return;
+        const { dayId, slot } = editingMealContext;
+        const title = document.getElementById('meal-name-input').value.trim();
+        const who = document.getElementById('meal-who-select').value;
+        const done = document.getElementById('meal-done-checkbox').checked;
+        const rawIng = document.getElementById('meal-ingredients-input').value;
+        const ingredients = rawIng
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((name) => ({ name, rayon: 'epicerie' }));
+
+        state.meals[dayId][slot] = { title, who, done, ingredients };
+        saveState();
+        renderMealsWeek();
+        renderTodaySummaryStrip();
+        closeMealModal();
+        showToast(title ? `Repas enregistré : "${title}"` : 'Créneau mis à jour', 'utensils');
+      });
+      document.getElementById('meal-clear-btn')?.addEventListener('click', () => {
+        if (!editingMealContext) return;
+        const { dayId, slot } = editingMealContext;
+        state.meals[dayId][slot] = { title: '', who: 'both', done: false, ingredients: [] };
+        saveState();
+        renderMealsWeek();
+        renderTodaySummaryStrip();
+        closeMealModal();
+        showToast('Créneau vidé', 'trash-2');
+      });
+      document.getElementById('meal-send-groceries-btn')?.addEventListener('click', () => {
+        const title = document.getElementById('meal-name-input').value.trim();
+        const rawIng = document.getElementById('meal-ingredients-input').value;
+        const ingredients = rawIng
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (ingredients.length > 0) addIngredientsToGroceries(ingredients, title || 'Repas');
+        else if (title) addIngredientsToGroceries([title], 'Repas');
+        else showToast('Ajoutez un nom de repas ou des ingrédients', 'shopping-basket');
+      });
+
+      // Repas : idée au hasard & ingrédients de la semaine
+      document.getElementById('btn-random-tonight-meal')?.addEventListener('click', pickRandomTonightMeal);
+      document.getElementById('btn-send-week-ingredients')?.addEventListener('click', () => {
+        const collected = [];
+        DAYS.forEach((d) => {
+          ['midi', 'soir'].forEach((slot) => {
+            const m = state.meals[d.id]?.[slot];
+            if (m && !m.done && Array.isArray(m.ingredients)) {
+              collected.push(...m.ingredients);
+            }
+          });
+        });
+        addIngredientsToGroceries(collected, 'Semaine');
+      });
+
+      // Filtres idées repas
+      document.querySelectorAll('.idea-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.ideaFilter = btn.getAttribute('data-idea-filter') || 'all';
+          saveState();
+          renderMealIdeas();
+        });
+      });
+
+      // Agenda : catégories, formulaire & filtres
+      document.querySelectorAll('.cat-choice-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.eventCategoryForm = btn.getAttribute('data-cat') || 'a-deux';
+          renderCategoryButtons();
+        });
+      });
+      document.getElementById('agenda-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const titleInput = document.getElementById('event-title');
+        const daySelect = document.getElementById('event-day');
+        const timeInput = document.getElementById('event-time');
+        const whoSelect = document.getElementById('event-who');
+        const title = titleInput.value.trim();
+        if (!title) return;
+
+        state.events.push({
+          id: `ev-${Date.now()}`,
+          day: daySelect.value,
+          time: timeInput.value.trim(),
+          title,
+          category: state.eventCategoryForm,
+          who: whoSelect.value,
+          done: false
+        });
+        saveState();
+        renderAgenda();
+        titleInput.value = '';
+        timeInput.value = '';
+        showToast(`Événement ajouté : "${title}"`, 'calendar-heart');
+      });
+      document.querySelectorAll('.agenda-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.agendaFilter = btn.getAttribute('data-agenda-filter') || 'all';
+          saveState();
+          renderAgenda();
+        });
+      });
+
+      // Rappels : formulaire, filtres, notifications navigateur & barre d'alerte live
+      document.getElementById('reminder-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const titleEl = document.getElementById('reminder-title');
+        const dateEl = document.getElementById('reminder-date');
+        const timeEl = document.getElementById('reminder-time');
+        const whoEl = document.getElementById('reminder-who');
+        const catEl = document.getElementById('reminder-category');
+
+        const title = titleEl.value.trim();
+        if (!title || !dateEl.value || !timeEl.value) return;
+
+        state.reminders.push({
+          id: `rem-${Date.now()}`,
+          title,
+          date: dateEl.value,
+          time: timeEl.value,
+          who: whoEl.value,
+          category: catEl.value,
+          done: false,
+          notified: false
+        });
+        saveState();
+        titleEl.value = '';
+        renderAll();
+        showToast(`Rappel programmé à ${timeEl.value}`, 'bell');
+      });
+
+      document.querySelectorAll('.reminder-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.reminderFilter = btn.getAttribute('data-reminder-filter') || 'active';
+          saveState();
+          renderReminders();
+        });
+      });
+
+      document.getElementById('btn-enable-browser-notif')?.addEventListener('click', () => {
+        if (!('Notification' in window)) {
+          showToast('Notifications non supportées sur ce navigateur', 'bell-off');
+          return;
+        }
+        Notification.requestPermission().then((perm) => {
+          updateHeaderAndSelects();
+          showToast(
+            perm === 'granted' ? 'Notifications navigateur activées' : 'Notifications non autorisées',
+            'bell'
+          );
+        });
+      });
+
+      document.getElementById('due-reminder-snooze-btn')?.addEventListener('click', () => {
+        if (activeAlertReminderId) snoozeReminderByHour(activeAlertReminderId);
+      });
+      document.getElementById('due-reminder-done-btn')?.addEventListener('click', () => {
+        if (!activeAlertReminderId) return;
+        const rem = state.reminders.find((r) => r.id === activeAlertReminderId);
+        if (rem) rem.done = true;
+        activeAlertReminderId = null;
+        document.getElementById('due-reminder-alert')?.classList.add('hidden');
+        saveState();
+        renderAll();
+      });
+      document.getElementById('due-reminder-dismiss-btn')?.addEventListener('click', () => {
+        activeAlertReminderId = null;
+        document.getElementById('due-reminder-alert')?.classList.add('hidden');
+      });
+
+      // Courses : ajout, filtre rayon & nettoyage cochés
+      document.getElementById('grocery-add-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('grocery-input');
+        const rayonSelect = document.getElementById('grocery-rayon-select');
+        const val = input.value.trim();
+        if (!val) return;
+        addIngredientsToGroceries([{ name: val, rayon: rayonSelect.value }]);
+        input.value = '';
+      });
+
+      document.querySelectorAll('.rayon-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.rayonFilter = btn.getAttribute('data-rayon-filter') || 'all';
+          saveState();
+          renderGroceries();
+        });
+      });
+
+      document.getElementById('btn-clear-checked-groceries')?.addEventListener('click', () => {
+        const before = state.groceries.length;
+        state.groceries = state.groceries.filter((g) => !g.checked);
+        const removed = before - state.groceries.length;
+        saveState();
+        renderGroceries();
+        updateBadges();
+        renderTodaySummaryStrip();
+        showToast(removed > 0 ? `${removed} article${removed > 1 ? 's' : ''} retiré${removed > 1 ? 's' : ''}` : 'Aucun article coché', 'shopping-basket');
+      });
+
+      // To-Do : ajout, filtres & effacer terminées
+      document.getElementById('todo-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const titleEl = document.getElementById('todo-title');
+        const whoEl = document.getElementById('todo-who');
+        const tagEl = document.getElementById('todo-tag');
+        const title = titleEl.value.trim();
+        if (!title) return;
+
+        state.todos.unshift({
+          id: `td-${Date.now()}`,
+          title,
+          who: whoEl.value,
+          tag: tagEl.value,
+          done: false
+        });
+        saveState();
+        titleEl.value = '';
+        renderTodos();
+        updateBadges();
+        renderTodaySummaryStrip();
+        showToast('Tâche ajoutée à la To-Do', 'check-square');
+      });
+
+      document.querySelectorAll('.todo-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.todoFilter = btn.getAttribute('data-todo-filter') || 'all';
+          saveState();
+          renderTodos();
+        });
+      });
+
+      document.getElementById('btn-clear-completed-todos')?.addEventListener('click', () => {
+        const before = state.todos.length;
+        state.todos = state.todos.filter((t) => !t.done);
+        const removed = before - state.todos.length;
+        saveState();
+        renderTodos();
+        updateBadges();
+        renderTodaySummaryStrip();
+        showToast(removed > 0 ? `${removed} tâche${removed > 1 ? 's' : ''} effacée${removed > 1 ? 's' : ''}` : 'Aucune tâche terminée', 'check-square');
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      renderCategoryButtons();
+      renderAll();
+      checkDueRemindersTick();
+      setInterval(checkDueRemindersTick, 20000);
+    });
+  </script>
+</body>
+</html>
